@@ -8,11 +8,11 @@ import androidx.core.content.edit
 enum class ThemeChoice(val storageValue: String, val label: String) {
     LIGHT("light", "Light"),
     DARK("dark", "Dark"),
-    OLED("oled", "OLED");
+    OLED("oled", "AMOLED");
 
     companion object {
         fun fromStorage(value: String?): ThemeChoice {
-            return entries.firstOrNull { it.storageValue == value } ?: DARK
+            return entries.firstOrNull { it.storageValue == value } ?: OLED
         }
     }
 }

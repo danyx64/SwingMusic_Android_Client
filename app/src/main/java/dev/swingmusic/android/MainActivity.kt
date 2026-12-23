@@ -38,6 +38,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -93,6 +94,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var miniSeekBar: SeekBar
     private lateinit var playerBar: LinearLayout
 
+    private lateinit var tabBar: LinearLayout
     private lateinit var foldersButton: MaterialButton
     private lateinit var playlistsButton: MaterialButton
     private lateinit var searchButton: MaterialButton
@@ -284,6 +286,7 @@ class MainActivity : AppCompatActivity() {
         miniSeekBar = findViewById(R.id.miniSeekBar)
         playerBar = findViewById(R.id.playerBar)
 
+        tabBar = findViewById(R.id.tabBar)
         foldersButton = findViewById(R.id.foldersButton)
         playlistsButton = findViewById(R.id.playlistsButton)
         searchButton = findViewById(R.id.searchButton)
@@ -722,8 +725,8 @@ class MainActivity : AppCompatActivity() {
             view.alpha = fade
         }
         activeTabButton?.let { tab ->
-            val scale = (selectedTabScale() - abs(dx) / (resources.displayMetrics.widthPixels * 18f))
-                .coerceIn(0.98f, selectedTabScale())
+            val scale = (1f - abs(dx) / (resources.displayMetrics.widthPixels * 18f))
+                .coerceIn(0.98f, 1f)
             tab.scaleX = scale
             tab.scaleY = scale
         }
@@ -746,8 +749,8 @@ class MainActivity : AppCompatActivity() {
         }
         if (visibleViews.isEmpty()) resetSectionMotionState()
         activeTabButton?.animate()
-            ?.scaleX(selectedTabScale())
-            ?.scaleY(selectedTabScale())
+            ?.scaleX(1f)
+            ?.scaleY(1f)
             ?.setDuration(160L)
             ?.setInterpolator(sectionSettleEase)
             ?.start()
@@ -825,14 +828,12 @@ class MainActivity : AppCompatActivity() {
         tab.scaleX = 0.98f
         tab.scaleY = 0.98f
         tab.animate()
-            .scaleX(selectedTabScale())
-            .scaleY(selectedTabScale())
+            .scaleX(1f)
+            .scaleY(1f)
             .setDuration(180L)
             .setInterpolator(sectionSettleEase)
             .start()
     }
-
-    private fun selectedTabScale(): Float = 1.02f
 
     private fun setupBackNavigation() {
         onBackPressedDispatcher.addCallback(
@@ -1688,49 +1689,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun selectedTab(active: MaterialButton) {
         activeTabButton = active
-        val buttons = sectionButtons()
-        val accent = accentColor()
-        val onAccent = onAccentColor(accent)
-        val ink = ContextCompat.getColor(this, R.color.ink)
-        val edge = edgeColor()
-        buttons.forEach { button ->
-            button.animate().cancel()
-            val selected = button == active
-            button.backgroundTintList = ColorStateList.valueOf(if (selected) accent else Color.TRANSPARENT)
-            button.setTextColor(if (selected) onAccent else ink)
-            button.strokeColor = ColorStateList.valueOf(if (selected) Color.TRANSPARENT else edge)
-            button.strokeWidth = dp(1)
-            button.elevation = if (selected) dp(1).toFloat() else 0f
-            button.animate()
-                .scaleX(if (selected) selectedTabScale() else 1f)
-                .scaleY(if (selected) selectedTabScale() else 1f)
-                .translationY(if (selected) -dp(1).toFloat() else 0f)
-                .setDuration(170L)
-                .setInterpolator(sectionSettleEase)
-                .start()
-        }
+        sectionButtons().forEach { styleTab(it, selected = it == active) }
     }
 
     private fun clearSelectedTab() {
         activeTabButton = null
-        val ink = ContextCompat.getColor(this, R.color.ink)
-        val edge = edgeColor()
-        sectionButtons().forEach { button ->
-            button.animate().cancel()
-            button.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
-            button.setTextColor(ink)
-            button.strokeColor = ColorStateList.valueOf(edge)
-            button.strokeWidth = dp(1)
-            button.elevation = 0f
-            button.animate()
-                .scaleX(1f)
-                .scaleY(1f)
-                .translationY(0f)
-                .setDuration(140L)
-                .setInterpolator(sectionSettleEase)
-                .start()
-        }
+        sectionButtons().forEach { styleTab(it, selected = false) }
     }
+
+    private fun styleTab(button: MaterialButton, selected: Boolean) {
+        val content = if (selected) accentColor() else ContextCompat.getColor(this, R.color.muted)
+        button.isSelected = selected
+        button.backgroundTintList = ColorStateList.valueOf(if (selected) tabHighlightColor() else Color.TRANSPARENT)
+        button.setTextColor(content)
+        button.iconTint = ColorStateList.valueOf(content)
+    }
+
+    private fun tabHighlightColor(): Int = ColorUtils.setAlphaComponent(accentColor(), 38)
 
     private fun sendPlaybackAction(action: String) {
         startService(Intent(this, PlaybackService::class.java).setAction(action))
@@ -1846,7 +1821,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateModeButtons() {
         val active = accentColor()
-        val inactive = ContextCompat.getColor(this, R.color.ink_alt)
+        val inactive = controlSurfaceColor()
         val activeIcon = onAccentColor(active)
         val inactiveIcon = ContextCompat.getColor(this, R.color.ink)
         shuffleButton.backgroundTintList = ColorStateList.valueOf(if (shuffleEnabled) active else inactive)
@@ -1943,6 +1918,7 @@ class MainActivity : AppCompatActivity() {
         val surface = surfaceColor()
         window.statusBarColor = surface
         window.navigationBarColor = surface
+        window.setBackgroundDrawable(ColorDrawable(surface))
         rootPanel.setBackgroundColor(surface)
         appPanel.setBackgroundColor(surface)
         playerSheet.setBackgroundColor(surface)
@@ -1965,6 +1941,7 @@ class MainActivity : AppCompatActivity() {
 
         playerBar.backgroundTintList = null
         playerBar.background = ContextCompat.getDrawable(this, playerBackgroundDrawable())
+        tabBar.backgroundTintList = ColorStateList.valueOf(tabBarColor())
         settingsContent.backgroundTintList = ColorStateList.valueOf(settingsSurfaceColor())
 
         listOf(miniCoverFallback, sheetCoverFallback).forEach { it.setTextColor(accent) }
@@ -1974,7 +1951,7 @@ class MainActivity : AppCompatActivity() {
             it.backgroundTintList = ColorStateList.valueOf(accent)
             it.setColorFilter(onAccent)
         }
-        closePlayerButton.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.ink_alt))
+        closePlayerButton.backgroundTintList = ColorStateList.valueOf(controlSurfaceColor())
         closePlayerButton.setColorFilter(ink)
         listOf(miniSeekBar, sheetSeekBar).forEach {
             it.progressTintList = ColorStateList.valueOf(accent)
@@ -2006,9 +1983,9 @@ class MainActivity : AppCompatActivity() {
     private fun updateSettingsButtonState() {
         if (!::settingsButton.isInitialized) return
         val settingsActive = ::settingsPanel.isInitialized && settingsPanel.isVisible
-        settingsButton.backgroundTintList = null
-        settingsButton.setColorFilter(if (settingsActive) accentColor() else ContextCompat.getColor(this, R.color.ink))
-        settingsButton.alpha = if (settingsActive) 1f else 0.72f
+        settingsButton.backgroundTintList =
+            ColorStateList.valueOf(if (settingsActive) tabHighlightColor() else Color.TRANSPARENT)
+        settingsButton.setColorFilter(if (settingsActive) accentColor() else ContextCompat.getColor(this, R.color.muted))
     }
 
     private fun updateLanguageButtons() {
@@ -2089,7 +2066,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun secondarySurfaceColor(): Int {
         return if (appPreferences.themeChoice() == ThemeChoice.OLED) {
-            Color.rgb(8, 8, 8)
+            Color.rgb(12, 12, 12)
         } else {
             ContextCompat.getColor(this, R.color.surface_alt)
         }
@@ -2097,15 +2074,31 @@ class MainActivity : AppCompatActivity() {
 
     private fun settingsSurfaceColor(): Int {
         return if (appPreferences.themeChoice() == ThemeChoice.OLED) {
-            Color.rgb(5, 5, 5)
+            Color.rgb(10, 10, 10)
         } else {
             ContextCompat.getColor(this, R.color.glass)
         }
     }
 
+    private fun tabBarColor(): Int {
+        return if (appPreferences.themeChoice() == ThemeChoice.OLED) {
+            Color.rgb(14, 14, 14)
+        } else {
+            ContextCompat.getColor(this, R.color.surface_alt)
+        }
+    }
+
+    private fun controlSurfaceColor(): Int {
+        return if (appPreferences.themeChoice() == ThemeChoice.OLED) {
+            Color.rgb(20, 20, 20)
+        } else {
+            ContextCompat.getColor(this, R.color.ink_alt)
+        }
+    }
+
     private fun edgeColor(): Int {
         return if (appPreferences.themeChoice() == ThemeChoice.OLED) {
-            Color.rgb(58, 58, 58)
+            Color.rgb(38, 38, 38)
         } else {
             ContextCompat.getColor(this, R.color.edge)
         }

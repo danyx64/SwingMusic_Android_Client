@@ -99,6 +99,7 @@ class CoverArtLoader {
         val size = if (large) CoverSize.MEDIUM else CoverSize.MEDIUM
         val url = session?.let { CoverArt.url(it.baseUrl, kind, image, size) }
         if (url == null) {
+            imageView.tag = null
             showFallback(imageView, fallbackView)
             return
         }
@@ -115,6 +116,8 @@ class CoverArtLoader {
         val token = session.accessToken
         showFallback(imageView, fallbackView)
         executor.execute {
+            // The row was scrolled away and reused: skip it so visible covers load first.
+            if (imageView.tag != url) return@execute
             val bitmap = runCatching { CoverArt.fetchBitmap(url, token) }.getOrNull()
             imageView.post {
                 if (imageView.tag != url || bitmap == null) return@post

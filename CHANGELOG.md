@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- AMOLED is now the default theme for anyone who has not picked one, with true black and softer borders.
+- Redesigned the top tabs as a single bar with icons and labels, with Settings built in.
+- Folders, favorites, albums and search now load every item instead of stopping at the first 80-100.
+- Fixed playback of very long queues, which could exceed the size Android allows between app components.
+- Lists now scroll behind the mini player, without the empty strip above it, and still show the last track in full.
+- Settings can now be scrolled, so every option is reachable on small screens.
+- Fast scrolling loads the covers on screen first and no longer shows a previous row's cover.
+
 ## 0.2.4
 
 - Added a local editable Home path setting.

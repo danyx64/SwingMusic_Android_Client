@@ -1,3 +1,22 @@
+# SwingDroid 0.3.0
+
+## Added
+
+- AMOLED theme with true black and softer borders, now the default for anyone who has not picked a theme.
+- Redesigned top tabs: a single bar with icons and labels, with Settings built in.
+
+## Changed
+
+- Lists now scroll behind the mini player, without the empty strip above it, and still show the last track in full.
+- Settings can now be scrolled, so every option is reachable on small screens.
+- The section title above the list is larger and easier to read.
+
+## Fixed
+
+- Folders, favorites, albums and search now load every item instead of stopping at the first 80-100.
+- Playing very long queues no longer exceeds the size Android allows between app components.
+- Fast scrolling loads the covers on screen first and no longer shows a previous row's cover.
+
 # SwingDroid 0.2.4
 
 ## Added

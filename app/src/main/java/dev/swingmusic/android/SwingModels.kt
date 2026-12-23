@@ -25,10 +25,6 @@ data class ArtistRef(
     val name: String,
     val hash: String = ""
 ) {
-    fun toJson(): JSONObject = JSONObject()
-        .put("name", name)
-        .put("artisthash", hash)
-
     companion object {
         fun fromJson(json: JSONObject): ArtistRef {
             return ArtistRef(
@@ -62,23 +58,6 @@ data class Track(
             return String.format(Locale.US, "%d:%02d", minutes, seconds)
         }
 
-    fun toJson(): JSONObject {
-        return JSONObject()
-            .put("title", title)
-            .put("trackhash", trackHash)
-            .put("filepath", filepath)
-            .put("folder", folder)
-            .put("album", album)
-            .put("albumhash", albumHash)
-            .put("image", image)
-            .put("duration", duration)
-            .put("bitrate", bitrate)
-            .put("is_favorite", isFavorite)
-            .put("artists", JSONArray().also { array ->
-                artists.forEach { array.put(it.toJson()) }
-            })
-    }
-
     companion object {
         fun fromJson(json: JSONObject): Track {
             val artistList = parseArtists(json.optJSONArray("artists"))
@@ -97,22 +76,6 @@ data class Track(
                 isFavorite = json.optBoolean("is_favorite", false),
                 artists = artistList
             )
-        }
-
-        fun listToJson(tracks: List<Track>): String {
-            val array = JSONArray()
-            tracks.forEach { array.put(it.toJson()) }
-            return array.toString()
-        }
-
-        fun listFromJson(serialized: String?): List<Track> {
-            if (serialized.isNullOrBlank()) return emptyList()
-            val array = JSONArray(serialized)
-            return buildList {
-                for (index in 0 until array.length()) {
-                    add(fromJson(array.getJSONObject(index)))
-                }
-            }
         }
 
         private fun parseArtists(array: JSONArray?): List<ArtistRef> {

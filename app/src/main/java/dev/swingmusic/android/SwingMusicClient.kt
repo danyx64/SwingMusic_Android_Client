@@ -44,28 +44,47 @@ class SwingMusicClient(private val sessionStore: SessionStore) {
         }
     }
 
-    suspend fun getFolder(
-        folder: String,
-        start: Int = 0,
-        limit: Int = 100,
-        tracksOnly: Boolean = false
-    ): FolderResponse {
+    /** Returns the folder with all of its tracks, reading them from the server page by page. */
+    suspend fun getFolder(folder: String, tracksOnly: Boolean = false): FolderResponse {
+        val first = getFolderPage(folder, start = 0, tracksOnly = tracksOnly)
+        // "$playlist/..." and "$favorites" pages can be short because the server skips missing files,
+        // so only an empty page marks their end. Regular folders end at the first short page.
+        val isVirtual = first.path.startsWith("$") && first.path != "\$home"
+        val nextFolder = if (isVirtual) folder else first.path
+        val tracks = first.tracks.toMutableList()
+        var page = first.tracks
+        var start = 0
+        while (page.isNotEmpty() && (isVirtual || page.size >= PAGE_SIZE)) {
+            start += PAGE_SIZE
+            // tracks_only also keeps the server from descending into a lone subfolder on an empty page.
+            val next = getFolderPage(nextFolder, start, tracksOnly = true).tracks
+            if (next == page) break
+            tracks.addAll(next)
+            page = next
+        }
+        return first.copy(tracks = tracks)
+    }
+
+    private suspend fun getFolderPage(folder: String, start: Int, tracksOnly: Boolean): FolderResponse {
         val payload = JSONObject()
             .put("folder", folder)
             .put("start", start)
-            .put("limit", limit)
+            .put("limit", PAGE_SIZE)
             .put("tracks_only", tracksOnly)
             .put("sorttracksby", "default")
             .put("tracksort_reverse", false)
             .put("sortfoldersby", "name")
             .put("foldersort_reverse", false)
 
-        val json = JSONObject(request("folder", "POST", payload))
-        return FolderResponse(
-            path = json.optString("path", folder),
-            folders = json.optJSONArray("folders").toObjects { FolderItem.fromJson(it) },
-            tracks = json.optJSONArray("tracks").toObjects { Track.fromJson(it) }
-        )
+        val body = request("folder", "POST", payload)
+        return withContext(Dispatchers.Default) {
+            val json = JSONObject(body)
+            FolderResponse(
+                path = json.optString("path", folder),
+                folders = json.optJSONArray("folders").toObjects { FolderItem.fromJson(it) },
+                tracks = json.optJSONArray("tracks").toObjects { Track.fromJson(it) }
+            )
+        }
     }
 
     suspend fun getAllTracks(): List<Track> {
@@ -82,8 +101,17 @@ class SwingMusicClient(private val sessionStore: SessionStore) {
 
     suspend fun searchTracks(query: String): List<Track> {
         val encoded = encode(query)
-        val json = JSONObject(request("search/?q=$encoded&itemtype=tracks&start=0&limit=80"))
-        return json.optJSONArray("results").toObjects { Track.fromJson(it) }
+        val tracks = mutableListOf<Track>()
+        do {
+            val body = request("search/?q=$encoded&itemtype=tracks&start=${tracks.size}&limit=$SEARCH_PAGE_SIZE")
+            val hasMore = withContext(Dispatchers.Default) {
+                val json = JSONObject(body)
+                val page = json.optJSONArray("results").toObjects { Track.fromJson(it) }
+                tracks.addAll(page)
+                page.size >= SEARCH_PAGE_SIZE && json.optBoolean("more", false)
+            }
+        } while (hasMore && tracks.size < MAX_SEARCH_RESULTS)
+        return tracks
     }
 
     suspend fun getPlaylists(): List<PlaylistItem> {
@@ -92,8 +120,10 @@ class SwingMusicClient(private val sessionStore: SessionStore) {
     }
 
     suspend fun getPlaylistTracks(playlistId: String): List<Track> {
-        val json = JSONObject(request("playlists/$playlistId?start=0&limit=-1"))
-        return json.optJSONArray("tracks").toObjects { Track.fromJson(it) }
+        val body = request("playlists/$playlistId?start=0&limit=-1")
+        return withContext(Dispatchers.Default) {
+            JSONObject(body).optJSONArray("tracks").toObjects { Track.fromJson(it) }
+        }
     }
 
     suspend fun createPlaylist(name: String): PlaylistItem {
@@ -118,8 +148,18 @@ class SwingMusicClient(private val sessionStore: SessionStore) {
     }
 
     suspend fun getAlbums(): List<AlbumItem> {
-        val json = JSONObject(request("getall/albums?limit=80&start=0&sortby=created_date&reverse=1"))
-        return json.optJSONArray("items").toObjects { AlbumItem.fromJson(it) }
+        val albums = mutableListOf<AlbumItem>()
+        var page = emptyList<AlbumItem>()
+        do {
+            val body = request("getall/albums?limit=$PAGE_SIZE&start=${albums.size}&sortby=created_date&reverse=1")
+            val next = withContext(Dispatchers.Default) {
+                JSONObject(body).optJSONArray("items").toObjects { AlbumItem.fromJson(it) }
+            }
+            if (next == page) break
+            albums.addAll(next)
+            page = next
+        } while (page.size >= PAGE_SIZE)
+        return albums
     }
 
     suspend fun getAlbumTracks(albumHash: String): List<Track> {
@@ -267,6 +307,10 @@ class SwingMusicClient(private val sessionStore: SessionStore) {
     private data class RawResponse(val code: Int, val body: String)
 
     companion object {
+        private const val PAGE_SIZE = 500
+        private const val SEARCH_PAGE_SIZE = 100
+        private const val MAX_SEARCH_RESULTS = 500
+
         fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
     }
 }

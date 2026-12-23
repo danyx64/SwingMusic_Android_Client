@@ -96,7 +96,7 @@ class PlaybackService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_PLAY_QUEUE -> {
-                queue = Track.listFromJson(intent.getStringExtra(EXTRA_QUEUE))
+                queue = pendingQueue
                 currentIndex = intent.getIntExtra(EXTRA_INDEX, 0)
                 baseUrl = intent.getStringExtra(EXTRA_BASE_URL).orEmpty()
                 accessToken = intent.getStringExtra(EXTRA_ACCESS_TOKEN).orEmpty()
@@ -483,7 +483,6 @@ class PlaybackService : Service() {
         const val ACTION_REFRESH_STATE = "dev.swingmusic.android.REFRESH_STATE"
         const val ACTION_STATE = "dev.swingmusic.android.STATE"
 
-        const val EXTRA_QUEUE = "queue"
         const val EXTRA_INDEX = "index"
         const val EXTRA_BASE_URL = "base_url"
         const val EXTRA_ACCESS_TOKEN = "access_token"
@@ -506,6 +505,10 @@ class PlaybackService : Service() {
         private const val REPEAT_ALL = 1
         private const val REPEAT_ONE = 2
 
+        // Handed over in memory: a long queue does not fit in an Intent (about 1 MB) and crashes the app.
+        // The activity and this service share a process and both use it on the main thread.
+        private var pendingQueue: List<Track> = emptyList()
+
         fun playIntent(
             context: Context,
             queue: List<Track>,
@@ -513,9 +516,9 @@ class PlaybackService : Service() {
             session: Session,
             source: String
         ): Intent {
+            pendingQueue = queue.toList()
             return Intent(context, PlaybackService::class.java)
                 .setAction(ACTION_PLAY_QUEUE)
-                .putExtra(EXTRA_QUEUE, Track.listToJson(queue))
                 .putExtra(EXTRA_INDEX, index)
                 .putExtra(EXTRA_BASE_URL, session.baseUrl)
                 .putExtra(EXTRA_ACCESS_TOKEN, session.accessToken)

@@ -98,7 +98,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var searchButton: MaterialButton
     private lateinit var albumsButton: MaterialButton
     private lateinit var settingsButton: ImageButton
-    private lateinit var settingsPanel: LinearLayout
+    private lateinit var settingsPanel: ScrollView
+    private lateinit var settingsContent: LinearLayout
     private lateinit var themeLightButton: MaterialButton
     private lateinit var themeDarkButton: MaterialButton
     private lateinit var themeOledButton: MaterialButton
@@ -289,6 +290,7 @@ class MainActivity : AppCompatActivity() {
         albumsButton = findViewById(R.id.albumsButton)
         settingsButton = findViewById(R.id.settingsButton)
         settingsPanel = findViewById(R.id.settingsPanel)
+        settingsContent = findViewById(R.id.settingsContent)
         themeLightButton = findViewById(R.id.themeLightButton)
         themeDarkButton = findViewById(R.id.themeDarkButton)
         themeOledButton = findViewById(R.id.themeOledButton)
@@ -1963,7 +1965,7 @@ class MainActivity : AppCompatActivity() {
 
         playerBar.backgroundTintList = null
         playerBar.background = ContextCompat.getDrawable(this, playerBackgroundDrawable())
-        settingsPanel.backgroundTintList = ColorStateList.valueOf(settingsSurfaceColor())
+        settingsContent.backgroundTintList = ColorStateList.valueOf(settingsSurfaceColor())
 
         listOf(miniCoverFallback, sheetCoverFallback).forEach { it.setTextColor(accent) }
 

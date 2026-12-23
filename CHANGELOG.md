@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - AMOLED is now the default theme for anyone who has not picked one, with true black and softer borders.
 - Redesigned the top tabs as a single bar with icons and labels, with Settings built in.
